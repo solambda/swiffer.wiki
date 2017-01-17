@@ -45,7 +45,7 @@ Or even by defining annotations:
 public static @interface ParseInteger {
 ///
 }
-'''
+```
 
 ### timeouts
 TODO
@@ -56,7 +56,15 @@ TODO
 
 ## Activity Executor
 
-The executor is the code that is executed when an Activitytask is polled from the task list
+The executor is the code that is executed when an ActivityTask is polled from the task list.
+You define executors by using the @Executor annotation:
+```java
+@Executor(activity = ParseInteger.class)
+public Integer parseInteger(final String input) {
+	// ...return null;
+}
+```
+
 
 
 ## Decider
