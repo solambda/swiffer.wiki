@@ -40,7 +40,7 @@ public static interface ParseInteger{
 ```
 
 Or even by defining annotations:
-'''java
+```java
 @ActivityType(name = Constants.PARSE_INTEGER_TASK_NAME, version = Constants.PARSE_INTEGER_TASK_VERSION)
 public static @interface ParseInteger {
 ///
@@ -48,11 +48,11 @@ public static @interface ParseInteger {
 '''
 
 ### timeouts
-
+TODO
 ### input/outputs
-
+TODO
 ### tasklist 
-
+TODO
 
 ## Activity Executor
 
