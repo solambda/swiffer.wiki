@@ -72,25 +72,36 @@ public Integer parseInteger(final String input) {
 
 This API allows a client to externally:
 
-- start a new workflow
-- send a signal to an existing workflow
-- request a workflow cancellation
-- abort a workflow (for testing purpose, should never be use in production)
-
-### Start a new workflow
+- start a new workflow:
 ```java
-new WorkflowExecution.Builder().forId("").start("input")
-new WorkflowExecution.Builder().forId("").sendSignal("signalName","input")
-new WorkflowExecution.Builder().forId("").isStarted()
-new WorkflowExecution.Builder().forId("").requestCancellation()
+new WorkflowExecution.Builder(DOMAIN, WF_TYPE).forId("business-case-1").start("input")
+```
+other attibutes:
+-- childpolicy, executionStartToCloseTimeout, lambdaRole, taglist, tasklist, taskprioritu, taskStartToCloseTimeout
+
+- send a signal to an existing workflow:
+```java
+new WorkflowExecution.Builder().forId("business-case-1").sendSignal("signalName","input")
 ```
 
+- request a workflow cancellation:
+```java
+new WorkflowExecution.Builder().forId("business-case-1").requestCancellation()
+```
 
-@Executor(activity = ParseInteger.class)
-public Integer parseInteger(final String input) {
-    // ...return null;
-}
+```java
+new WorkflowExecution.Builder().forId("business-case-1").isStarted()
+```
 
+- abort a workflow (should be use only for testing purpose, never in production code)
+```java
+new WorkflowExecution.Builder().forId("").terminate()
+```
+
+Common attributes in external API:
+- domain [required]
+- client [required]
+- 
 ## Configuration
 ## HighLevel features
 
