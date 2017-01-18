@@ -1,8 +1,8 @@
-# User guide
+# Installation
 
-## Installation
+TODO
 
-## Usage 
+# Usage 
 
 You have to define several things:
 * Activity definitions: used to reference the task in deciders and workers, and to automatically register the activity type in AWS SWF
