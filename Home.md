@@ -69,6 +69,28 @@ public Integer parseInteger(final String input) {
 
 ## Decider
 ## External
+
+This API allows a client to externally:
+
+- start a new workflow
+- send a signal to an existing workflow
+- request a workflow cancellation
+- abort a workflow (for testing purpose, should never be use in production)
+
+### Start a new workflow
+```java
+new WorkflowExecution.Builder().forId("").start("input")
+new WorkflowExecution.Builder().forId("").sendSignal("signalName","input")
+new WorkflowExecution.Builder().forId("").isStarted()
+new WorkflowExecution.Builder().forId("").requestCancellation()
+```
+
+
+@Executor(activity = ParseInteger.class)
+public Integer parseInteger(final String input) {
+    // ...return null;
+}
+
 ## Configuration
 ## HighLevel features
 
