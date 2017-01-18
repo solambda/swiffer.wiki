@@ -337,12 +337,38 @@ TODO: respond decision tasks
 
 ## External
 
-###Starting workflow
-###Signaling workflow
-###Requesting workflow cancellation
-###Terminating workflow
-###Monitoring (count, list, descirbe, get history)
+This API allows a client to externally:
 
+- start a new workflow:
+```java
+new WorkflowExecution.Builder(DOMAIN, WF_TYPE).forId("business-case-1").start("input")
+```
+other attibutes:
+-- childpolicy, executionStartToCloseTimeout, lambdaRole, taglist, tasklist, taskprioritu, taskStartToCloseTimeout
+
+- send a signal to an existing workflow:
+```java
+new WorkflowExecution.Builder().forId("business-case-1").sendSignal("signalName","input")
+```
+
+- request a workflow cancellation:
+```java
+new WorkflowExecution.Builder().forId("business-case-1").requestCancellation()
+```
+
+```java
+new WorkflowExecution.Builder().forId("business-case-1").isStarted()
+```
+
+- abort a workflow (should be use only for testing purpose, never in production code)
+```java
+new WorkflowExecution.Builder().forId("").terminate()
+```
+
+Common attributes in external API:
+- domain [required]
+- client [required]
+- 
 ## Configuration
 
 ## Features that are not yet implemented
