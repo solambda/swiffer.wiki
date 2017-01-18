@@ -1,19 +1,8 @@
-Welcome to the swiffer wiki!
-
-# Getting Started
-
-Maven: TODO
-
-Create tasks:
-
-Create a decider:
-
-Start your workflow
-
-# Features
-* 
-
 # User guide
+
+## Installation
+
+## Usage 
 
 You have to define several things:
 * Activity definitions: used to reference the task in deciders and workers, and to automatically register the activity type in AWS SWF
@@ -54,17 +43,13 @@ public static @interface ParseInteger {
 - `defaultTaskScheduleToStartTimeout`: unlimited by default, or duration
 - `defaultTaskStartToCloseTimeout`: unlimited by default, or duration
 
-
-### timeouts
-TODO
 ### input/outputs
 TODO: can define custom serializer/unserializer for input & output
-### tasklist 
-TODO
+
 
 ## Activity Executor
 
-The `executor` ifs the code that is executed when an `ActivityTask` is polled from a `task list`.
+The `executor` is the code that is executed when an `ActivityTask` is polled from a `task list`.
 You define executors by using the `@Executor` annotation:
 ```java
 @Executor(activity = ParseInteger.class)
@@ -82,15 +67,15 @@ public Integer parseInteger(final String input) {
 ```
 
 
-The return value become the `result` attribute of a RespondActivityTaskCompleted result (result=32768)
-`Exceptions` thrown by the executor are automatically handled and converted into a RespondActivityTaskFailed action.
-TODO: can define custom serializer/unserializer for input & output
-TODO: define how the exception fiedlds are mapped to TaskFailed attributes (reason 256,details 32768)
-TODO: how to change this behavior
+The return value become the `result` attribute of a RespondActivityTaskCompleted result (result=32768), and will be available in the Decider. 
+A method can return `void`, in that case, no output will be send to the RespondActivityTaskCompleted.
 
-### Input/output serialization
-TODO: default ser/deser for input and output
-TODO: overriding the ser/deser
+`Exceptions` thrown by the executor are automatically handled and converted into a RespondActivityTaskFailed action.
+
+- TODO: define how the exception fiedlds are mapped to TaskFailed attributes (reason 256,details 32768)
+- TODO: how to change this behavior
+- TODO: default ser/deser for input and output
+- TODO: overriding the ser/deser
 
 ### Other arguments
 TODO: TaskContext
@@ -108,7 +93,7 @@ A worker is defined by:
 2. defining the polling strategy
 3. starting and stopping the polling
 ```java
-final AmazonSimpleWorkflow amazonSimpleWorkflow = ...;
+final AmazonSimpleWorkflow amazonSimpleWorkflow = ...;//provide the AWS API client.
 final Worker worker = new Worker.Builder()
 		.client(amazonSimpleWorkflow)//AWS client
 		.domain(DOMAIN_NAME)//name of the domain containing the taskList to be polled, and in which to register ActivityTypes
@@ -121,6 +106,8 @@ worker.stop();// non-blocking
 ```
 
 ### async VS sync
+
+By default, the poller is executing activity tasks in an asynchronous way, meaning that the poller will not wait one task to be done before polling a new task.
 
 TODO You can provide an executorService to invoke activity executor in a multi-threaded way.
 
@@ -147,7 +134,7 @@ A decider is created by:
 
 #### General syntax
 
-You react to events by annotating a method with a provided @On... annotation
+You react to events by annotating a method with a provided `@On...` annotation.  
 The method can take arbitrary arguments depending on the type of event.
 
 
@@ -165,14 +152,14 @@ Common method arguments:
 - low-level event class
 - DecisionContext
 - state
-- Decisions: the object to create decisions
+- Decisions: an helper object to create decisions
 
 Return type:
 - void
-- a list, iterable or array of `Decision`s
-- a state object to be registered as a state marker
+- a list, iterable or array of `Decision`s: it is an alternative to get the Decisions object in parameters
+- any other type of object will be used to register the `state` of the workflow (see state management section)
 
-Exceptions: 
+Exceptions in decider should be avoided: 
 TODO will lead to a fatal error!
 
 #### Activity events
@@ -203,17 +190,6 @@ or, if the activity is defined with an annotation:
 	}
 ```
 
-##### Other activity events TODO
-
-- ActivityTaskTimedOut: The activity task timed out.
-- ActivityTaskCancelRequested TODO
-- ActivityTaskCanceled TODO
-- ActivityTaskScheduled TODO
-- ActivityTaskStarted TODO
-- StartActivityTaskFailed
-- ScheduleActivityTaskFailed
-- RequestCancelActivityTaskFailed
-
 
 #### Timer events
 
@@ -224,13 +200,6 @@ or, if the activity is defined with an annotation:
 		
 	}
 ```
-
-##### Other timer events  (TODO)
-
-- TimerCanceled
-- TimerStarted
-- StartTimerFailed
-- CancelTimerFailed
 
 #### WorkflowExecution events
 
@@ -250,6 +219,25 @@ Notes: signal can be sent from externally, or from another workflow (even from t
 		
 	}
 ```
+
+
+##### Other activity events TODO
+
+- ActivityTaskTimedOut: The activity task timed out.
+- ActivityTaskCancelRequested TODO
+- ActivityTaskCanceled TODO
+- ActivityTaskScheduled TODO
+- ActivityTaskStarted TODO
+- StartActivityTaskFailed
+- ScheduleActivityTaskFailed
+- RequestCancelActivityTaskFailed
+
+##### Other timer events  (TODO)
+
+- TimerCanceled
+- TimerStarted
+- StartTimerFailed
+- CancelTimerFailed
 
 ##### TODO:
 - WorkflowExecutionCanceled: The workflow execution was successfully canceled and closed.
@@ -294,7 +282,132 @@ Notes: signal can be sent from externally, or from another workflow (even from t
 - MarkerRecorded
 - RecordMarkerFailed
 
+### Making decisions
 
+In event handlers, you are going to make decisions.
+
+#### Close the worflow
+
+```java
+		//complete
+		decideTo.completeWorkflow();
+		decideTo.completeWorkflow("details");// 32768
+		decideTo.completeWorkflow(anyObject);// 32768
+
+		// cancel 
+		decideTo.cancelWorkflow();
+		decideTo.cancelWorkflow("details");// 32768
+		decideTo.cancelWorkflow(anyObject);// 32768
+
+		// fail
+		decideTo.failWorkflow();
+		decideTo.failWorkflow("reason");// 256
+		decideTo.failWorkflow("reason", "details");// 256, 32768
+		decideTo.failWorkflow(exception);// exception.getMessage() in 256 and stack trace in 32768
+		decideTo.failWorkflow(anyObject);// 32768
+		decideTo.failWorkflow("reason", anyObject);// 256, 32768
+```
+
+#### Schedule activities
+
+```java 
+		decideTo.scheduleActivityTask(ParseInteger.class, "activityId");
+		decideTo.scheduleActivityTask(ParseInteger.class, "activityId", options);
+		decideTo.scheduleActivityTask(ParseInteger.class, "activityId", "input", options);
+```
+
+where `options` are:
+```java 
+	final ActivityOptions options = ActivityOptions
+				.scheduleToCloseTimeout(Duration.ofHours(1))
+				.scheduleToStartTimeout(Duration.ofSeconds(30))
+				.startToCloseTimeout(Duration.ofSeconds(1))
+				.heartbeatTimeout(Duration.ofSeconds(1))
+				.taskPriority(12)
+				.taskList("tasklistname");
+				//.control(anyObjectOrString);(should never be used, reserved for internal future usage)
+				//TODO (Impl Notes: use Failfast github lib)
+				//.retryPolicy(Retry.backoff(1,5))
+				//.retryPolicyOnFailure()
+				//.retryPolicyOnTimeout()
+```
+
+#### Start children workflows
+
+```java 
+		// start child workflow
+		decideTo.startChildWorkflow(AnotherWorkflowType.class, "workflowId");
+		decideTo.startChildWorkflow(AnotherWorkflowType.class, "workflowId", options);
+		decideTo.startChildWorkflow(AnotherWorkflowType.class, "workflowId", "input");
+		decideTo.startChildWorkflow(AnotherWorkflowType.class, "workflowId", "input", options);
+		decideTo.startChildWorkflow(AnotherWorkflowType.class, "workflowId", anyInputObject);
+		decideTo.startChildWorkflow(AnotherWorkflowType.class, "workflowId", anyInputObject, options);
+		
+		
+		final WorkflowOptions options = WorkflowOptions.workflowMaxDuration(Duration.ofHours(1))
+				.decisionMaxDuration(Duration.ofSeconds(30))
+				.taskPriority(12)
+				.taskList("tasklistname")
+				.tags("a", "b", "c", "d", "e")
+				.lambdaRole("")
+				.control(32768)
+				.childPolicy("enum of TERMINATE|REQUEST_CANCEL|ABANDON");
+```
+
+#### Manage timers
+
+```java 
+		// start simple timers
+		decideTo.startTimer("timerId", Duration.ofDays(4));// one year max ?
+		decideTo.startTimer("timerId", Duration.ofDays(4), "control32768");
+		decideTo.startTimer("timerId", Duration.ofDays(4), anyObject);
+		
+		//start repeating timers
+		decideTo.startTimer("timerId", Cron.of("0 0 10 ? * MON")); //	Fire at 10:00 AM every Monday every month
+		
+		//cancel
+		decideTo.cancelTimer("timerId");
+
+```
+
+#### Record markers
+
+```java
+
+		decideTo.recordMarker("markerName");// 256
+		decideTo.recordMarker("markerName", "details");// 256, 32768
+		decideTo.recordMarker("markerName", anyObject);// 256, 32768
+```
+
+
+#### TODO
+
+```java
+		// TODO: decideTo.signalExternalWorkflowExecution("workflowId, ?runId,
+		// signalName, input, control):
+		// TODO: decideTo.continueAsNewWorkflow();
+		// TODO: decideTo.requestCancelActivityTask(activityId )
+		// TODO: decideTo.requestCancelExternalWorkflowExecution("workflowId",
+		// ?"runId", ?"control) 256, 64, 32768
+
+		// highlevel
+
+```
+
+### Default decisions, default behaviors, default event handlers
+
+There are some opinionated defaults provided out-of-the-box.
+
+#### Retries
+
+- any failed or timed-out activity tasks is retried
+- the RetryPolicy is infinite with an exponantial backoff limited to n sec delay
+- TODO: the max delay is computed on what ?
+- if you provide you own ActivityTaskFailed event handler, there will be no retry
+- TODO to change the default RetryPolicy, just do it at scheduletime
+- to prevent any default retry, just provide a ActivityTaskFailed handler
+ 
+		
 ### HighLevel features
 - retry
 - schedule after unless
@@ -311,6 +424,13 @@ Notes: signal can be sent from externally, or from another workflow (even from t
 TODO
 #### state management
 TODO
+Notes
+
+Implementation notes: 
+- state put on DecisionTaskCompletedEvent, as ExecutionContext attribute, or in Markers ?
+- @GetState
+what if the state is more than 32k chars ? 
+
  
 operations to look for:
 TODO: register workflow type
