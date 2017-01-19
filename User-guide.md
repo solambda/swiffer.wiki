@@ -2,25 +2,30 @@
 
 TODO
 
-# Usage 
+# Overview 
 
-You have to define several things:
-* Activity definitions: used to reference the task in deciders and workers, and to automatically register the activity type in AWS SWF
-* Activity executor: the job that is going to be done by a scheduled activity
-* Worker: a poller that is going to poll for activity tasks, and invoke activity worker
-* Decider defintions: the logic and workflow that schedule tasks, start timers, etc.
+Defining a workflow in AWS SWF is done in 4 steps:
 
-## Activity type definitions
+* The **Activity definitions**: provide a common naming for activities between worker and decider, 
+and allow automatic registration in AWS SWF
+* **Activity executors**: implementations of activities
+* **Worker**: polls for activity tasks, and invoke **activity executors**
+* **Workflow template**: listens to workflow events and makes decisions based on business logic.  **This is the big part !**
+* **Workflow poller**: polls for decision tasks, and delegate decision making to the **worflow template**
+* **External API**: to manage workflow executions from outside (start and signals)
 
-You can define activities on java methods but it is not recommended because you will not be able to reuse the definition in the decider side:
-```java
-@ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
-public Integer parseInteger(String input){
-//...
-}
-```
+The library provide also:
+* testing utilities 
+* monitoring utilities
 
-It is preferred to define activites as dedicated interfaces, so that you can share that definition in deciders:
+# Activity type definitions
+
+Defining activity type allows the library to **automatically register the activity types** for you (and do a bunch of config-time checkin also).   
+The registration is done at configuration time, when you launch Worker or Decider pollers.
+
+You define your activities either:
+
+- by **marker interfaces**:
 ```java
 @ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
 public static interface ParseInteger{
@@ -28,29 +33,37 @@ public static interface ParseInteger{
 }
 ```
 
-Or even by defining annotations:
+- or by **annotations**:
 ```java
-@ActivityType(name = Constants.PARSE_INTEGER_TASK_NAME, version = Constants.PARSE_INTEGER_TASK_VERSION)
+@ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
 public static @interface ParseInteger {
 ///
 }
 ```
 
-### other attributes
+- TODO or **directly on java methods**, but it is not recommended because you will not be able to reuse the definition in the decider side:
+```java
+@ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
+public Integer parseInteger(String input){
+//...
+}
+```
 
-- `defaultTaskList`
-- `defaultTaskScheduleToCloseTimeout`: unlimited by default, or duration
-- `defaultTaskScheduleToStartTimeout`: unlimited by default, or duration
-- `defaultTaskStartToCloseTimeout`: unlimited by default, or duration
+- TODO other attributes:
+ - `defaultTaskList`
+ - `defaultTaskScheduleToCloseTimeout`: unlimited by default, or duration
+ - `defaultTaskScheduleToStartTimeout`: unlimited by default, or duration
+ - `defaultTaskStartToCloseTimeout`: unlimited by default, or duration
+ - can define custom serializer/unserializer for input & output
+ - define input/output classes for config time checking
 
-### input/outputs
-TODO: can define custom serializer/unserializer for input & output
 
+# Activity Executor
 
-## Activity Executor
+- An **executor** is the code that is executed when an **activity task** is polled from a **task list**.  
+Registration of the executors are done when you configure the Worker poller.
 
-The `executor` is the code that is executed when an `ActivityTask` is polled from a `task list`.
-You define executors by using the `@Executor` annotation:
+- You define an executor using the `@Executor` annotation:
 ```java
 @Executor(activity = ParseInteger.class)
 public Integer parseInteger(final String input) {
@@ -58,40 +71,42 @@ public Integer parseInteger(final String input) {
 }
 ```
 
-[RETHINK]: Alternatively, if the activity has been defined using an annotation:
+- The `input` parameter is filled with the input provided by the decider when the activity was scheduled. 
+If a non-String class is used, the **default deserializer** will be used for deserialization.
+- The value returned by the activity method is passed as the `result` attribute of a RespondActivityTaskCompleted result (result=32768), 
+and will be available in the Decider. The **default serializer** is used to serialize the object.
+- If a method returns `void`, no output will be send to the RespondActivityTaskCompleted.
+- If the method throws an `Exception`, it is automatically handled and converted into a RespondActivityTaskFailed action.  
+- If the duration of the method execution is longer than the timeouts defined for that activity, the normal AWS SWF timeout will occur.
+- TODO a custom deserializer can be defined for the input
+- TODO a custom serializer can be defined for the output
+- TODO the way the exception is turned into TaskFailed attributes can be customized (reason 256,details 32768)
+- TODO you can retrieve the **task context** to get more information:
 ```java
-@ParseInteger
-public Integer parseInteger(final String input) {
-	// ...return null;
+@Executor(activity = ParseInteger.class)
+public Integer parseInteger(final String input, TaskContext context) {
+	//context.getWorkflowType();
+	//context.getWorfklowHistory();
+	//context.getActivityId();
+	//context.getControl();
+	
 }
 ```
+- TODO you can retrieve the **state** of the workflow:
+```java
+@Executor(activity = ParseInteger.class)
+public Integer parseInteger(final String input, @GetState MyWorkflowState currentState) {
+	//context.getWorkflowType();
+	
+}
+```
+- TODO Long running tasks: Heartbeat and task cancellation
 
+# Worker
 
-The return value become the `result` attribute of a RespondActivityTaskCompleted result (result=32768), and will be available in the Decider. 
-A method can return `void`, in that case, no output will be send to the RespondActivityTaskCompleted.
+- A Worker is a poller that polls a task list, a registry of task executor, a router that map a an activity task to an executor.
+- Thos 3 aspects may be fully configured.
 
-`Exceptions` thrown by the executor are automatically handled and converted into a RespondActivityTaskFailed action.
-
-- TODO: define how the exception fiedlds are mapped to TaskFailed attributes (reason 256,details 32768)
-- TODO: how to change this behavior
-- TODO: default ser/deser for input and output
-- TODO: overriding the ser/deser
-
-### Other arguments
-TODO: TaskContext
-TODO: History
-TODO: State
-
-###Heartbeat and task cancellation
-TODO
-
-## Worker
-
-A worker is defined by:
-
-1. providing the activity executors
-2. defining the polling strategy
-3. starting and stopping the polling
 ```java
 final AmazonSimpleWorkflow amazonSimpleWorkflow = ...;//provide the AWS API client.
 final Worker worker = new Worker.Builder()
@@ -101,38 +116,19 @@ final Worker worker = new Worker.Builder()
 		.identity("myWorker")//optional l=256, name of the worker, will be store in ActivityTaskStarted events after polling the activity tasks
 		.with(new ClassContainingMethodsAnnotatedWithExecutor(), new AnotherClassContainingMethodsAnnotatedWithExecutor())
 		.build();
-worker.start();// non-blocking
+worker.start();// non-blocking methods that start polling
 worker.stop();// non-blocking
 ```
 
-### async VS sync
-
-By default, the poller is executing activity tasks in an asynchronous way, meaning that the poller will not wait one task to be done before polling a new task.
-
-TODO You can provide an executorService to invoke activity executor in a multi-threaded way.
+- by default, the poller is executing activity tasks in an asynchronous way, 
+meaning that the poller will not wait one task to be done before polling a new task.  
+TODO You can provide you own executorService to customize the invokation of activity executors.
 
 
-## Decider
-
-A decider represents a set of `event handler methods` that reflect the logic
-of a workflow type.
-
-A decider is created by:
-
-1. creating event handler methods that make decisions
-2. creating a poller that will poll a takslist and delegate decisions to the event handlers
-3 affecting the handelrs + poller to a Workflow type
+# Workflow template
 
 
-### Polling
-
-- domain
-- identity
-- taskList
-
-### Reacting to events
-
-#### General syntax
+## General syntax
 
 You react to events by annotating a method with a provided `@On...` annotation.  
 The method can take arbitrary arguments depending on the type of event.
@@ -162,38 +158,30 @@ Return type:
 Exceptions in decider should be avoided: 
 TODO will lead to a fatal error!
 
-#### Activity events
+   * listening to workflow events
+    *  doing workflow business logic
+    * making decisions 
 
-##### ActivityTaskCompleted
+## Listening to events
+
+- **ActivityTaskCompleted**
 ```java
 	@OnActivityTaskCompleted(activity=ParseInteger.class)
 	public void onParseInteger(Integer output, Decisions decideTo){
 		
 	}
 ```
-or, if the activity is defined with an annotation:
-```java
-	@OnActivityTaskCompleted
-	@ParseInteger
-	public void onParseInteger(Integer output, Decisions decideTo){
-		
-	}
-```
 
 
-##### ActivityTaskFailed
+- **ActivityTaskFailed**
 ```java
-	@OnActivityTaskFailed
-	@ParseInteger
+	@OnActivityTaskFailed(activity=ParseInteger.class)
 	public void onParseInteger(String reason, String details, Decisions decideTo){
 		
 	}
 ```
 
-
-#### Timer events
-
-##### TimerFired
+- **TimerFired**
 ```java
 	@OnTimerFired("cartExpired")
 	public void onCartExpired(@Nullable String control, Decisions decideTo){
@@ -201,9 +189,7 @@ or, if the activity is defined with an annotation:
 	}
 ```
 
-#### WorkflowExecution events
-
-##### WorkflowExecutionStarted
+- **WorkflowExecutionStarted**
 ```java
 	@OnWorkflowExecutionStarted
 	public void onStart(@Nullable String input){
@@ -211,7 +197,7 @@ or, if the activity is defined with an annotation:
 	}
 ```
 
-##### WorkflowExecutionSignaled
+- **WorkflowExecutionSignaled**
 Notes: signal can be sent from externally, or from another workflow (even from the same?)
 ```java
 	@OnSignalReceived("signalName")
@@ -221,72 +207,71 @@ Notes: signal can be sent from externally, or from another workflow (even from t
 ```
 
 
-##### Other activity events TODO
+- **Other events (TODO)**:
 
-- ActivityTaskTimedOut: The activity task timed out.
-- ActivityTaskCancelRequested TODO
-- ActivityTaskCanceled TODO
-- ActivityTaskScheduled TODO
-- ActivityTaskStarted TODO
-- StartActivityTaskFailed
-- ScheduleActivityTaskFailed
-- RequestCancelActivityTaskFailed
+ - Activity events:  
+   - ActivityTaskTimedOut: The activity task timed out.
+    - ActivityTaskCancelRequested TODO
+    - ActivityTaskCanceled TODO
+    - ActivityTaskScheduled TODO
+    - ActivityTaskStarted TODO
+    - StartActivityTaskFailed
+    - ScheduleActivityTaskFailed
+    - RequestCancelActivityTaskFailed
 
-##### Other timer events  (TODO)
+ - Timer events:
+   - TimerCanceled
+    - TimerStarted
+    - StartTimerFailed
+    - CancelTimerFailed
 
-- TimerCanceled
-- TimerStarted
-- StartTimerFailed
-- CancelTimerFailed
+ - Worfklow execution events:
+   - WorkflowExecutionCanceled: The workflow execution was successfully canceled and closed.
+    - WorkflowExecutionCompleted: The workflow execution was closed due to successful completion.
+    - WorkflowExecutionContinuedAsNew: The workflow execution was closed and a new execution of the same type was created with the same workflowId.
+    - WorkflowExecutionTerminated: The workflow execution was terminated.
+    - WorkflowExecutionCancelRequested: A request to cancel this workflow execution was made.
+    - WorkflowExecutionTimedOut: The workflow execution was closed because a time out was exceeded.
+    - WorkflowExecutionFailed: The workflow execution closed due to a failure.
+    - CancelWorkflowExecutionFailed: A request to cancel a workflow execution failed.
+    - CompleteWorkflowExecutionFailed: The workflow execution failed to complete.
+    - ContinueAsNewWorkflowExecutionFailed: The workflow execution failed to complete after being continued as a new workflow execution.
+    - FailWorkflowExecutionFailed: A request to mark a workflow execution as failed, itself failed.
 
-##### TODO:
-- WorkflowExecutionCanceled: The workflow execution was successfully canceled and closed.
-- WorkflowExecutionCompleted: The workflow execution was closed due to successful completion.
-- WorkflowExecutionContinuedAsNew: The workflow execution was closed and a new execution of the same type was created with the same workflowId.
-- WorkflowExecutionTerminated: The workflow execution was terminated.
-- WorkflowExecutionCancelRequested: A request to cancel this workflow execution was made.
-- WorkflowExecutionTimedOut: The workflow execution was closed because a time out was exceeded.
-- WorkflowExecutionFailed: The workflow execution closed due to a failure.
-- CancelWorkflowExecutionFailed: A request to cancel a workflow execution failed.
-- CompleteWorkflowExecutionFailed: The workflow execution failed to complete.
-- ContinueAsNewWorkflowExecutionFailed: The workflow execution failed to complete after being continued as a new workflow execution.
-- FailWorkflowExecutionFailed: A request to mark a workflow execution as failed, itself failed.
+ - Child workflow events:
+   - StartChildWorkflowExecutionInitiated: A request was made to start a child workflow execution.
+    - ChildWorkflowExecutionCanceled: A child workflow execution, started by this workflow execution, was canceled and closed.
+    - ChildWorkflowExecutionCompleted: A child workflow execution, started by this workflow execution, completed successfully and was closed.
+    - ChildWorkflowExecutionFailed: A child workflow execution, started by this workflow execution, failed to complete successfully and was closed.
+    - ChildWorkflowExecutionStarted: A child workflow execution was successfully started.
+    - ChildWorkflowExecutionTerminated: A child workflow execution, started by this workflow execution, was terminated.
+    - ChildWorkflowExecutionTimedOut: A child workflow execution, started by this workflow execution, timed out and was closed.
+    - StartChildWorkflowExecutionFailed: Failed to process StartChildWorkflowExecution decision. This happens when the decision is not configured properly, for example the workflow type specified is not registered.
 
-#### Child workflow events
+ - External workflow events:
+   - ExternalWorkflowExecutionCancelRequested: Request to cancel an external workflow execution was successfully delivered to the target execution.
+    - ExternalWorkflowExecutionSignaled: A signal, requested by this workflow execution, was successfully delivered to the target external workflow execution.
+    - RequestCancelExternalWorkflowExecutionInitiated: A request was made to request the cancellation of an external workflow execution.
+    - SignalExternalWorkflowExecutionInitiated: A request to signal an external workflow was made.
+    - RequestCancelExternalWorkflowExecutionFailed: Request to cancel an external workflow execution failed.
+    - SignalExternalWorkflowExecutionFailed: The request to signal an external workflow execution failed.
 
-- StartChildWorkflowExecutionInitiated: A request was made to start a child workflow execution.
-- ChildWorkflowExecutionCanceled: A child workflow execution, started by this workflow execution, was canceled and closed.
-- ChildWorkflowExecutionCompleted: A child workflow execution, started by this workflow execution, completed successfully and was closed.
-- ChildWorkflowExecutionFailed: A child workflow execution, started by this workflow execution, failed to complete successfully and was closed.
-- ChildWorkflowExecutionStarted: A child workflow execution was successfully started.
-- ChildWorkflowExecutionTerminated: A child workflow execution, started by this workflow execution, was terminated.
-- ChildWorkflowExecutionTimedOut: A child workflow execution, started by this workflow execution, timed out and was closed.
-- StartChildWorkflowExecutionFailed: Failed to process StartChildWorkflowExecution decision. This happens when the decision is not configured properly, for example the workflow type specified is not registered.
+ - DecisionTask events:
+   - DecisionTaskCompleted: The decider successfully completed a decision task by calling RespondDecisionTaskCompleted.
+    - DecisionTaskScheduled: A decision task was scheduled for the workflow execution.
+    - DecisionTaskStarted: The decision task was dispatched to a decider.
+    - DecisionTaskTimedOut: The decision task timed out.
 
-- ExternalWorkflowExecutionCancelRequested: Request to cancel an external workflow execution was successfully delivered to the target execution.
-- ExternalWorkflowExecutionSignaled: A signal, requested by this workflow execution, was successfully delivered to the target external workflow execution.
-- RequestCancelExternalWorkflowExecutionInitiated: A request was made to request the cancellation of an external workflow execution.
-- SignalExternalWorkflowExecutionInitiated: A request to signal an external workflow was made.
-- RequestCancelExternalWorkflowExecutionFailed: Request to cancel an external workflow execution failed.
-- SignalExternalWorkflowExecutionFailed: The request to signal an external workflow execution failed.
+ - Marker events:
+   - MarkerRecorded
+    - RecordMarkerFailed
 
-#### DecisionTask events (TODO)
 
-- DecisionTaskCompleted: The decider successfully completed a decision task by calling RespondDecisionTaskCompleted.
-- DecisionTaskScheduled: A decision task was scheduled for the workflow execution.
-- DecisionTaskStarted: The decision task was dispatched to a decider.
-- DecisionTaskTimedOut: The decision task timed out.
-
-#### Marker events (TODO)
-
-- MarkerRecorded
-- RecordMarkerFailed
-
-### Making decisions
+## Making decisions
 
 In event handlers, you are going to make decisions.
 
-#### Close the worflow
+- Close the workflow
 
 ```java
 		//complete
@@ -308,7 +293,7 @@ In event handlers, you are going to make decisions.
 		decideTo.failWorkflow("reason", anyObject);// 256, 32768
 ```
 
-#### Schedule activities
+- Schedule activities
 
 ```java 
 		decideTo.scheduleActivityTask(ParseInteger.class, "activityId");
@@ -332,7 +317,7 @@ where `options` are:
 				//.retryPolicyOnTimeout()
 ```
 
-#### Start children workflows
+- Start children workflows
 
 ```java 
 		// start child workflow
@@ -354,7 +339,7 @@ where `options` are:
 				.childPolicy("enum of TERMINATE|REQUEST_CANCEL|ABANDON");
 ```
 
-#### Manage timers
+- Start and cancel timers
 
 ```java 
 		// start simple timers
@@ -370,7 +355,7 @@ where `options` are:
 
 ```
 
-#### Record markers
+- Record markers
 
 ```java
 
@@ -380,7 +365,7 @@ where `options` are:
 ```
 
 
-#### TODO
+- TODO
 
 ```java
 		// TODO: decideTo.signalExternalWorkflowExecution("workflowId, ?runId,
@@ -394,11 +379,11 @@ where `options` are:
 
 ```
 
-### Default decisions, default behaviors, default event handlers
+## Default decisions, default behaviors, default event handlers
 
 There are some opinionated defaults provided out-of-the-box.
 
-#### Retries
+### Retries
 
 - any failed or timed-out activity tasks is retried
 - the RetryPolicy is infinite with an exponantial backoff limited to n sec delay
@@ -408,33 +393,24 @@ There are some opinionated defaults provided out-of-the-box.
 - to prevent any default retry, just provide a ActivityTaskFailed handler
  
 		
-### HighLevel features
-- retry
-- schedule after unless
+### HighLevel patterns
+- TODO schedule after unless
 
-3. state management
-4. common arguments
-5. making decisions
-#### annotationAttributes
+### State management
 
-- DecisionContext
-- State
-
-#### ser/deser of data
-TODO
-#### state management
-TODO
-Notes
-
+- TODO: passing decision context to event handlers
+- TODO: passing State to event handlers
 Implementation notes: 
 - state put on DecisionTaskCompletedEvent, as ExecutionContext attribute, or in Markers ?
 - @GetState
 what if the state is more than 32k chars ? 
 
  
+ 
+### DRAFT NOTES
 operations to look for:
 TODO: register workflow type
-###other attributes
+##other attributes
 
 - domain: "string",
 - name: "string",
@@ -451,11 +427,11 @@ TODO: register workflow type
 TODO: poll for decision tasks
 TODO: respond decision tasks
 
-###Decisions
-####Child workflow TODO (see defaultChildPolicy config)
-####
+## Decider poller
 
-## External
+TODO
+
+# External API
 
 This API allows a client to externally:
 
@@ -488,12 +464,9 @@ new WorkflowExecution.Builder().forId("").terminate()
 Common attributes in external API:
 - domain [required]
 - client [required]
-- 
-## Configuration
 
-## Features that are not yet implemented
+# Spring
 
-- task priorities, configuration of task priorities
-
-## Create Activity tasks
+The library does not depend on Spring.  
+TODO: provide an extra module that provide Spring magic auto configure boilerplate (BeanPostProcessors, etc.)
 
