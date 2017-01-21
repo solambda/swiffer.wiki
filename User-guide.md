@@ -1,50 +1,61 @@
 # Installation
 
+## Maven
 TODO
+
+## Prerequisites
+
+- get an AWS account
+- get API key and secret
+- configure your environment with credentials
+- configure credentials provider / credentials
 
 # Overview 
 
-Defining a workflow in AWS SWF is done in 4 steps:
+Swiffer aims to provide a simple but powerful API to implement and use the 3 main actors 
+in AWS SWF (http://docs.aws.amazon.com/amazonswf/latest/developerguide/swf-dev-actors.html).
 
-* The **Activity definitions**: provide a common naming for activities between worker and decider, 
-and allow automatic registration in AWS SWF
-* **Activity executors**: implementations of activities
-* **Worker**: polls for activity tasks, and invoke **activity executors**
-* **Workflow template**: listens to workflow events and makes decisions based on business logic.  **This is the big part !**
-* **Workflow poller**: polls for decision tasks, and delegate decision making to the **worflow template**
-* **External API**: to manage workflow executions from outside (start and signals)
+You are going to:
+* define **ActivityTypes** and at least one **WorkflowType**
+* write activity implementations (**activity executors**) 
+* launch an ActivityTask poller (the **worker**).
+* write the business logic as event handlers (the **workflow**)
+* launch a DecisionTask poller (the **decider**)
+* start, stop and send signal to workflows from outside using the **External API**
 
 The library provide also:
 * testing utilities 
 * monitoring utilities
 
-# Activity type definitions
+# Definitions
 
-Defining activity type allows the library to **automatically register the activity types** for you (and do a bunch of config-time checkin also).   
-The registration is done at configuration time, when you launch Worker or Decider pollers.
+ActivityTypes will be used to implement activities, and to schedule them in the decider,
+whereas WorkflowType is used to implement the workflow template, and to start it from the external API.
+
+## Activity types
 
 You define your activities either:
 
 - by **marker interfaces**:
 ```java
-@ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
-public static interface ParseInteger{
+@ActivityType(name = "ProcessBankAccountTransfer", version = "1")
+public static interface ProcessBankAccountTransfer{
 //...
 }
 ```
 
 - or by **annotations**:
 ```java
-@ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
-public static @interface ParseInteger {
+@ActivityType(name = "GetAccountBalance", version = "1")
+public static @interface GetAccountBalance {
 ///
 }
 ```
 
 - TODO or **directly on java methods**, but it is not recommended because you will not be able to reuse the definition in the decider side:
 ```java
-@ActivityType(name = PARSE_INTEGER_TASK_NAME, version = PARSE_INTEGER_TASK_VERSION)
-public Integer parseInteger(String input){
+@ActivityType(name = "ProcessBankAccountTransfer", version = "1")
+public Integer processBankAccountTransfer(String input){
 //...
 }
 ```
@@ -57,131 +68,200 @@ public Integer parseInteger(String input){
  - can define custom serializer/unserializer for input & output
  - define input/output classes for config time checking
 
+## Workflow types 
 
-# Activity Executor
-
-- An **executor** is the code that is executed when an **activity task** is polled from a **task list**.  
-Registration of the executors are done when you configure the Worker poller.
-
-- You define an executor using the `@Executor` annotation:
 ```java
-@Executor(activity = ParseInteger.class)
-public Integer parseInteger(final String input) {
-	// ...return null;
+@WorkflowType(name="WithdrawMoneyWorkflow",version="1")
+public @interface WithdrawMoneyWorkflow {
 }
 ```
 
-- The `input` parameter is filled with the input provided by the decider when the activity was scheduled. 
-If a non-String class is used, the **default deserializer** will be used for deserialization.
-- The value returned by the activity method is passed as the `result` attribute of a RespondActivityTaskCompleted result (result=32768), 
-and will be available in the Decider. The **default serializer** is used to serialize the object.
-- If a method returns `void`, no output will be send to the RespondActivityTaskCompleted.
-- If the method throws an `Exception`, it is automatically handled and converted into a RespondActivityTaskFailed action.  
-- If the duration of the method execution is longer than the timeouts defined for that activity, the normal AWS SWF timeout will occur.
-- TODO a custom deserializer can be defined for the input
-- TODO a custom serializer can be defined for the output
-- TODO the way the exception is turned into TaskFailed attributes can be customized (reason 256,details 32768)
-- TODO you can retrieve the **task context** to get more information:
+# Activity Executors (implementations of activities)
+
+- An **executor** is the code that is executed when an **activity task** is polled from a **task list**.  
+
+- You define an executor using the `@Executor` annotation on a method:
 ```java
-@Executor(activity = ParseInteger.class)
-public Integer parseInteger(final String input, TaskContext context) {
+public class SomeActivityExecutors {
+	@Executor(activity = ProcessBankAccountTransfer.class)
+	public TransferResult processBankAccountTransfer(final AccountTransferParameters input) {
+		// ...do the transfer;
+	}
+}
+```
+- The `input` parameter is filled with the input provided by the decider when the activity was scheduled. 
+- The value returned by the activity method is passed as the `result` attribute of a RespondActivityTaskCompleted result (result=32768), 
+and will be available in the Decider in the OnActivityCompleted. 
+- If the method returns `void`, no output will be sent back.
+- If the method throws an `Exception`, 
+it is automatically handled and converted into a RespondActivityTaskFailed action, 
+resulting in a OnActivityFailed event on the decider side.
+- Failed activities are retried automatically with an exponential backoff retry policy. 
+This behavior can be changed. 
+- If the duration of the method execution is longer than 
+the timeouts defined for that activity, a AWS SWF timeout will occur, 
+resulting in a OnActivityTimeout event on the decider side.
+- Serialization of the input and deserialization of the output are done with the **default deserializer** and the **default serializer**,
+which is a Jackson ObjectMapper. 
+ - TODO default serializers can be customized when creating the Swiffer client. 
+ - TODO customization possible in the ActivityType annotation 
+ - TODO it can also be customized for that particular method (activity type), in the parameters.
+ - TODO a custom deserializer can be defined for the input
+ - TODO a custom serializer can be defined for the output
+- TODO the way the exception is turned into OnActivityFailed attributes can be customized (reason 256,details 32768)
+- TODO you can retrieve the **task context** to get more information
+```java
+@Executor(activity = ProcessBankAccountTransfer.class)
+public TransferResult processBankAccountTransfer(final AccountTransferParameters input, TaskContext context) {
 	//context.getWorkflowType();
 	//context.getWorfklowHistory();
 	//context.getActivityId();
 	//context.getControl();
-	
 }
 ```
 - TODO you can retrieve the **state** of the workflow:
 ```java
-@Executor(activity = ParseInteger.class)
-public Integer parseInteger(final String input, @GetState MyWorkflowState currentState) {
-	//context.getWorkflowType();
+@Executor(activity = ProcessBankAccountTransfer.class)
+public TransferResult processBankAccountTransfer(final AccountTransferParameters input, @GetState MyWorkflowState currentState) {
+	//use the currentState to get more information
 	
 }
 ```
 - TODO Long running tasks: Heartbeat and task cancellation
 
-# Worker
+# Worker (poller)
 
-- A Worker is a poller that polls a task list, a registry of task executor, a router that map a an activity task to an executor.
-- Thos 3 aspects may be fully configured.
+- A Worker has 3 responsabilities:
+ - it automatically registers the activity types in AWS SWF
+ - it polls one (or several) task list(s) to get activity tasks
+ - it delegates the execution of activity tasks to activity executors
+ 
+- Those 3 aspects may be fully configured.
 
 ```java
 final AmazonSimpleWorkflow amazonSimpleWorkflow = ...;//provide the AWS API client.
-final Worker worker = new Worker.Builder()
-		.client(amazonSimpleWorkflow)//AWS client
-		.domain(DOMAIN_NAME)//name of the domain containing the taskList to be polled, and in which to register ActivityTypes
+final String domainName = "myDomain";//name of the domain containing the taskList to be polled, and in which to register ActivityTypes
+final Swiffer swiffer = new Swiffer(amazonSimpleWorkflow, domainName);//Will fail if the domain does not exist
+final Worker worker = swiffer.newWorkerBuilder()
 		.taskList("myTaskList")//l=256, tasklist to be polled, must be shared with the decider scheduling tasks;
 		.identity("myWorker")//optional l=256, name of the worker, will be store in ActivityTaskStarted events after polling the activity tasks
-		.with(new ClassContainingMethodsAnnotatedWithExecutor(), new AnotherClassContainingMethodsAnnotatedWithExecutor())
+		.with(new SomeActivityExecutors(), new AnotherClassContainingMethodsAnnotatedWithExecutor())
 		.build();
-worker.start();// non-blocking methods that start polling
+worker.start();// non-blocking methods that start polling and executing activity tasks
 worker.stop();// non-blocking
 ```
 
 - by default, the poller is executing activity tasks in an asynchronous way, 
 meaning that the poller will not wait one task to be done before polling a new task.  
 TODO You can provide you own executorService to customize the invokation of activity executors.
+- swiffer can be provided custom serializer/unserializer
 
+
+# Decider poller
+
+- A Decider has 3 responsabilities:
+ - it automatically registers the workflow type in AWS SWF
+ - it polls one (or several) task list(s) to get decision tasks
+ - it delegates the execution of decision tasks to the workflow template
+ 
+- Those 3 aspects may be fully configured.
+
+```java
+final AmazonSimpleWorkflow amazonSimpleWorkflow = ...;//provide the AWS API client.
+final String domainName = "myDomain";//name of the domain containing the taskList to be polled, and in which to register WorkflowType
+final Swiffer swiffer = new Swiffer(amazonSimpleWorkflow, domainName);//Will fail if the domain does not exist
+final Decider decider = swiffer.newDeciderBuilder()
+		.decisionTaskList("myDecisionTaskList")//l=256, tasklist to be polled for decision tasks; can be overriden when starting a workflow
+		.activityTaskList("myActivityTaskList")//optional, tasklist to be used when scheduling activity tasks
+		.identity("myWorker")//optional l=256, name of the worker, will be store in ActivityTaskStarted events after polling the activity tasks
+		.workflow(new WithdrawMoneyWorkflow())
+		.build();
+decider.start();// non-blocking methods that start polling and executing activity tasks
+decider.stop();// non-blocking
+```
+
+- by default, the poller is executing decision tasks in an synchronous way, 
+meaning that the poller will wait one decision task to be done before polling a new task.  
+TODO You can provide you own executorService to customize the invokation of workflow template.
+- swiffer can be provided custom serializer/unserializer
 
 # Workflow template
 
+The workflow template is the heart of the workflow.
+A workflow template listens to workflow events (e.g: workflow started, activity completed, signal received, etc.)
+and react to them by making decisions based on business rules.
 
-## General syntax
+```java
+	@WithdrawMoneyWorkflow
+	public class WithdrawMoneyWorkflow {
+		/**
+		  * @param accountId input of the workflow
+		  * @param decideTo expressive decision builder
+		  */
+	  	@OnWorkflowStarted
+	    public void onStart(@Nullable WithdrawMoneyParameters parameters, Decisions decideTo){
+	    	BankAccountId accountId = parameters.getAccount();
+			decideTo.scheduleActivityTask(GetAccountBalance.class, accountId);
+	    }
+	    
+	    @OnActivityCompleted(activity=GetAccountBalance.class)
+		public void onAccountBalanceRetrieved(AccountBalance balance, @Input BankAccountId accountId, Decisions decideTo){
+				if(balance.isNegative()){
+					decideTo.failWorkflow("Insufficient funds", "current balance: " + balance.getAmount());
+				} else {
+					//... other decisions
+				}
+		}
+	    
+	}
+```
 
-You react to events by annotating a method with a provided `@On...` annotation.  
+## Event handlers general documentation
+
+You listens to events by annotating a method with a provided `@On...` annotation.  
 The method can take arbitrary arguments depending on the type of event.
 
-
-```java
-	@On<<EventHappened>>(annotationAttributes)
-	public void onBusinessEvent(Decisions decideTo, otherMethodParameters){
-		//make decisions
-		decideTo.scheduleTask(ParseInteger.class).withInput("").and()
-			.startTimer("myTimer",50, SECONDS);
-	}
-```
-
-Common method arguments:
-- low-level event attributes
-- low-level event class
-- DecisionContext
-- state
+- low-level event attributes, annotated (@Input, @Output, @Control, etc...)
+- low-level Event object 
+- DecisionContext object
+- @GetState State object
 - Decisions: an helper object to create decisions
 
-Return type:
+Return type may:
 - void
-- a list, iterable or array of `Decision`s: it is an alternative to get the Decisions object in parameters
-- any other type of object will be used to register the `state` of the workflow (see state management section)
+- a list, iterable or array of `Decision`s: it's an alternative way of making decisions
+- any other type of object will be used to register the `state` of the workflow
 
 Exceptions in decider should be avoided: 
-TODO will lead to a fatal error!
+TODO: investigate more on that topic, and provide convenient way of reacting.
 
-   * listening to workflow events
-    *  doing workflow business logic
-    * making decisions 
+Defining several times the same event handler on the same target is a fault. 
+(for instance, defining several @OnActivityCompleted for the same activity is a fault).
 
-## Listening to events
+Serialization/Deserialization of parameters or state object can be customized,
+but will use by default use a Jackson object mapper.
 
-- **ActivityTaskCompleted**
+
+## Listening to specific events
+
+- **OnActivityCompleted**
 ```java
-	@OnActivityTaskCompleted(activity=ParseInteger.class)
-	public void onParseInteger(Integer output, Decisions decideTo){
+	@OnActivityCompleted(activity=GetAccountBalance.class)
+	public void balanceRetrieved(AccountBalance balance, Decisions decideTo){
 		
 	}
 ```
 
 
-- **ActivityTaskFailed**
+- **OnActivityFailed**
 ```java
-	@OnActivityTaskFailed(activity=ParseInteger.class)
-	public void onParseInteger(String reason, String details, Decisions decideTo){
+	@OnActivityFailed(activity=GetAccountBalance.class)
+	public void couldNotRetrieveBalance(String reason, String details, Decisions decideTo){
 		
 	}
 ```
 
-- **TimerFired**
+- **OnTimerFired**
 ```java
 	@OnTimerFired("cartExpired")
 	public void onCartExpired(@Nullable String control, Decisions decideTo){
@@ -189,25 +269,44 @@ TODO will lead to a fatal error!
 	}
 ```
 
-- **WorkflowExecutionStarted**
+- **OnWorkflowStarted**
 ```java
-	@OnWorkflowExecutionStarted
+	@OnWorkflowStarted
 	public void onStart(@Nullable String input){
 		
 	}
 ```
+Note: corresponds to the WorkflowExecutionStarted event.
 
-- **WorkflowExecutionSignaled**
+- **OnSignalReceived**
 Notes: signal can be sent from externally, or from another workflow (even from the same?)
 ```java
 	@OnSignalReceived("signalName")
-	public void onSOSReceivedFromCustomerSupport(@Nullable String input){
+	public void onSomethingHappenedExternally(@Nullable String input){
 		
 	}
 ```
+Note: corresponds to the WorkflowExecutionSignaled event. See the external API for sending signals.
 
 
-- **Other events (TODO)**:
+## Listening to all events of a certain type
+
+- You may want to listens for all events of a given type. 
+In that case you use special identifiers:
+- **OnActivityCompleted**
+```java
+	@OnActivityCompleted(activity=AllActivities.class)
+	public void onParseIntegerDone(AccountBalance balance, Decisions decideTo){
+		
+	}
+```
+Listeners for all events of a type, are executed before specific listeners.
+
+
+
+
+
+- **Other events (TODO: complete mapping between SWF events and Swiffer annotations)**:
 
  - Activity events:  
    - ActivityTaskTimedOut: The activity task timed out.
@@ -296,10 +395,18 @@ In event handlers, you are going to make decisions.
 - Schedule activities
 
 ```java 
+		decideTo.scheduleActivityTask(ParseInteger.class);
+		decideTo.scheduleActivityTask(ParseInteger.class,options);
+		decideTo.scheduleActivityTask(ParseInteger.class,"input", options);
 		decideTo.scheduleActivityTask(ParseInteger.class, "activityId");
 		decideTo.scheduleActivityTask(ParseInteger.class, "activityId", options);
 		decideTo.scheduleActivityTask(ParseInteger.class, "activityId", "input", options);
 ```
+Notes: "activityId" is a required attribute, 
+and by default, 
+it is computed by concatenating the activity type name, 
+version and a timestamp.
+You may be interested in specifying your own id if you want to cancel that specific task later.
 
 where `options` are:
 ```java 
@@ -371,7 +478,7 @@ where `options` are:
 		// TODO: decideTo.signalExternalWorkflowExecution("workflowId, ?runId,
 		// signalName, input, control):
 		// TODO: decideTo.continueAsNewWorkflow();
-		// TODO: decideTo.requestCancelActivityTask(activityId )
+		// TODO: decideTo.requestCancelActivityTask(activityId)
 		// TODO: decideTo.requestCancelExternalWorkflowExecution("workflowId",
 		// ?"runId", ?"control) 256, 64, 32768
 
@@ -383,20 +490,26 @@ where `options` are:
 
 There are some opinionated defaults provided out-of-the-box.
 
-### Retries
-
+## Retries on TaskFailed or TaskTimedOut
+DRAFT
 - any failed or timed-out activity tasks is retried
-- the RetryPolicy is infinite with an exponantial backoff limited to n sec delay
+- the default RetryPolicy is infinite with an exponantial backoff limited to n sec delay
+- customize the default retry policy (for all tasks)
+- customize the default retry policy for a given task
+- customize the behavior on all TaskFailed, TaskTimedOut
+- customize the behavior on specific TaskFailed, TaskTimedOut
+- provide a retryTask decision (which is a convenient way of implementing the retry feature: timer+schedule)
 - TODO: the max delay is computed on what ?
-- if you provide you own ActivityTaskFailed event handler, there will be no retry
-- TODO to change the default RetryPolicy, just do it at scheduletime
-- to prevent any default retry, just provide a ActivityTaskFailed handler
+- TODO if you provide you own ActivityTaskFailed event handler, there will be no retry
+- TODO to change the default RetryPolicy, just do it at scheduletime ?
+- to prevent any default retry, just provide a ActivityTaskFailed handler ?
  
 		
-### HighLevel patterns
-- TODO schedule after unless
+## HighLevel patterns
+- TODO schedule TASK after DELAY unless SIGNAL
+- TODO on SIGNAL schedule Task 
 
-### State management
+## State management
 
 - TODO: passing decision context to event handlers
 - TODO: passing State to event handlers
@@ -404,10 +517,13 @@ Implementation notes:
 - state put on DecisionTaskCompletedEvent, as ExecutionContext attribute, or in Markers ?
 - @GetState
 what if the state is more than 32k chars ? 
-
+- retrieving info from task
+- put big info into S3 or other...
  
  
 ### DRAFT NOTES
+TODO: define WorkflowType somewhere
+
 operations to look for:
 TODO: register workflow type
 ##other attributes
@@ -427,20 +543,21 @@ TODO: register workflow type
 TODO: poll for decision tasks
 TODO: respond decision tasks
 
-## Decider poller
-
-TODO
-
 # External API
 
 This API allows a client to externally:
 
 - start a new workflow:
 ```java
-new WorkflowExecution.Builder(DOMAIN, WF_TYPE).forId("business-case-1").start("input")
+Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
+swiffer.newWorkflowExecutionBuilder().forId("business-case-1").start("inputToInjectInTheWorkflow")
 ```
-other attibutes:
--- childpolicy, executionStartToCloseTimeout, lambdaRole, taglist, tasklist, taskprioritu, taskStartToCloseTimeout
+Note that the `input` parameter can be any object.
+Jackson serialization is used by default 
+but it can be customized with your own serializer (TODO).
+
+**TODO other attibutes:**
+*childpolicy, executionStartToCloseTimeout, lambdaRole, taglist, tasklist, taskprioritu, taskStartToCloseTimeout*
 
 - send a signal to an existing workflow:
 ```java
@@ -452,10 +569,6 @@ new WorkflowExecution.Builder().forId("business-case-1").sendSignal("signalName"
 new WorkflowExecution.Builder().forId("business-case-1").requestCancellation()
 ```
 
-```java
-new WorkflowExecution.Builder().forId("business-case-1").isStarted()
-```
-
 - abort a workflow (should be use only for testing purpose, never in production code)
 ```java
 new WorkflowExecution.Builder().forId("").terminate()
@@ -464,6 +577,14 @@ new WorkflowExecution.Builder().forId("").terminate()
 Common attributes in external API:
 - domain [required]
 - client [required]
+
+TODO: methods for getting the 
+
+```java
+new WorkflowExecution.Builder().forId("business-case-1").isStarted()
+```
+
+
 
 # Spring
 
