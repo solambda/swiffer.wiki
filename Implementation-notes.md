@@ -1,0 +1,1 @@
+This page serves as detailed requirements about implementation, it is not intended for the library usage.
