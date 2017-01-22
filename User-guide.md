@@ -557,18 +557,18 @@ TODO: poll for decision tasks
 TODO: respond decision tasks
 
 # External API
-.User-guide.md.html#external-api
-This API allows a client to externally:
+
+This API allows a client to externally manage a workflow execution:
 
 - start a new workflow:
 ```java
 Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
-swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class);
-swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, "inputToInjectInTheWorkflow")
-swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, anyObject);
-swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, options);
-swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, "inputToInjectInTheWorkflow", options);
-swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, anyObject, options);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId");
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId","inputToInjectInTheWorkflow")
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId",anyObject);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId",options);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId","inputToInjectInTheWorkflow", options);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId",anyObject, options);
 ```
 - Notes:
  - the specified `workflowType` class must be 
@@ -590,37 +590,30 @@ but it can be customized with your own serializer (TODO).
 				//.retryPolicyOnFailure()
 				//.retryPolicyOnTimeout()
 ```
-
+ 
 
 **TODO other attibutes:**
 *childpolicy, executionStartToCloseTimeout, lambdaRole, taglist, tasklist, taskprioritu, taskStartToCloseTimeout*
 
 - send a signal to an existing workflow:
-```java
+```java 
 Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
-swiffer.newWorkflowExecution("workflowId").sendSignal("signalName256");
-swiffer.newWorkflowExecution("workflowId").sendSignal("signalName256","input32768");
-swiffer.newWorkflowExecution("workflowId").sendSignal("signalName256", anyObject);
+swiffer.sendSignalToWorkflow("workflowId","signalName256");
+swiffer.sendSignalToWorkflow("workflowId","signalName256","input32768");
+swiffer.sendSignalToWorkflow("workflowId","signalName256", anyObject);
 ```
 
 - request a workflow cancellation:
 ```java
-new WorkflowExecution.Builder().forId("business-case-1").requestCancellation()
+Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
+swiffer.cancelWorkflow("workflowId");
 ```
 
 - abort a workflow (should be use only for testing purpose, never in production code)
 ```java
-new WorkflowExecution.Builder().forId("").terminate()
-```
-
-Common attributes in external API:
-- domain [required]
-- client [required]
-
-TODO: methods for getting the 
-
-```java
-new WorkflowExecution.Builder().forId("business-case-1").isStarted()
+Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
+swiffer.terminateWorkflow("workflowId");
+swiffer.terminateWorkflow("workflowId", childPolicy);
 ```
 
 # Administration 
