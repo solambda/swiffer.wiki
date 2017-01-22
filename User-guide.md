@@ -1,5 +1,5 @@
 Table of Contents
-=================
+================= 
 - [Installation](#installation)
 - [Overview](#overview)
 - [Definitions](#definitions)
@@ -633,7 +633,7 @@ swiffer.terminateWorkflow("workflowId", childPolicy);
 	"timerName" : "myTimerId",
 }
 ```
- - create a new timer (or start a new oneà
+ - create a new timer (or start a new one)
 ```json
 {
 	"command" : "start-timer",
