@@ -1,7 +1,24 @@
+Table of Contents
+=================
+- [Installation](User-guide.md#installation)
+- [Overview](User-guide.md#overview)
+- [Definitions](User-guide.md#definitions)
+- [Activity Executors](User-guide.md#activity-executors)
+- [Worker](User-guide.md#worker-poller)
+- [Decider](User-guide.md#decider-poller)
+- [Workflow template](User-guide.md#workflow-template)
+ - [Event handlers](User-guide.md#event-handlers-general-documentation)
+ - [Specific events](User-guide.md#handling-specific-events)
+ - [Global type events](User-guide.md#handling-all-events-of-a-certain-type)
+ - [Making decisions](User-guide.md#making-decisions)
+ - [Automatic retries on activity failures](User-guide.md#automatic-retries-on-activity-failures)
+ - [State management](User-guide.md#state-management)
+ - [High level patterns](User-guide.md#high-level-patterns)
+- [External API](User-guide.md#external-api) 
+
+  
 # Installation
 
-## Maven
-TODO
 
 ## Prerequisites
 
@@ -9,6 +26,10 @@ TODO
 - get API key and secret
 - configure your environment with credentials
 - configure credentials provider / credentials
+
+## Maven
+TODO
+
 
 # Overview 
 
@@ -76,7 +97,7 @@ public @interface WithdrawMoneyWorkflow {
 }
 ```
 
-# Activity Executors (implementations of activities)
+# Activity Executors
 
 - An **executor** is the code that is executed when an **activity task** is polled from a **task list**.  
 
@@ -145,7 +166,7 @@ final Swiffer swiffer = new Swiffer(amazonSimpleWorkflow, domainName);//Will fai
 final Worker worker = swiffer.newWorkerBuilder()
 		.taskList("myTaskList")//l=256, tasklist to be polled, must be shared with the decider scheduling tasks;
 		.identity("myWorker")//optional l=256, name of the worker, will be store in ActivityTaskStarted events after polling the activity tasks
-		.with(new SomeActivityExecutors(), new AnotherClassContainingMethodsAnnotatedWithExecutor())
+		.executors(new SomeActivityExecutors(), new AnotherClassContainingMethodsAnnotatedWithExecutor())
 		.build();
 worker.start();// non-blocking methods that start polling and executing activity tasks
 worker.stop();// non-blocking
@@ -199,7 +220,7 @@ and react to them by making decisions based on business rules.
 		  * @param decideTo expressive decision builder
 		  */
 	  	@OnWorkflowStarted
-	    public void onStart(@Nullable WithdrawMoneyParameters parameters, Decisions decideTo){
+	    public void onStart(WithdrawMoneyParameters parameters, Decisions decideTo){
 	    	BankAccountId accountId = parameters.getAccount();
 			decideTo.scheduleActivityTask(GetAccountBalance.class, accountId);
 	    }
@@ -242,7 +263,7 @@ Serialization/Deserialization of parameters or state object can be customized,
 but will use by default use a Jackson object mapper.
 
 
-## Listening to specific events
+## Handling specific events
 
 - **OnActivityCompleted**
 ```java
@@ -264,7 +285,7 @@ but will use by default use a Jackson object mapper.
 - **OnTimerFired**
 ```java
 	@OnTimerFired("cartExpired")
-	public void onCartExpired(@Nullable String control, Decisions decideTo){
+	public void onCartExpired(String control, Decisions decideTo){
 		
 	}
 ```
@@ -272,7 +293,7 @@ but will use by default use a Jackson object mapper.
 - **OnWorkflowStarted**
 ```java
 	@OnWorkflowStarted
-	public void onStart(@Nullable String input){
+	public void onStart(String input){
 		
 	}
 ```
@@ -282,14 +303,14 @@ Note: corresponds to the WorkflowExecutionStarted event.
 Notes: signal can be sent from externally, or from another workflow (even from the same?)
 ```java
 	@OnSignalReceived("signalName")
-	public void onSomethingHappenedExternally(@Nullable String input){
+	public void onSomethingHappenedExternally(String input){
 		
 	}
 ```
 Note: corresponds to the WorkflowExecutionSignaled event. See the external API for sending signals.
 
 
-## Listening to all events of a certain type
+## Handling all events of a certain type
 
 - You may want to listens for all events of a given type. 
 In that case you use special identifiers:
@@ -402,11 +423,9 @@ In event handlers, you are going to make decisions.
 		decideTo.scheduleActivityTask(ParseInteger.class, "activityId", options);
 		decideTo.scheduleActivityTask(ParseInteger.class, "activityId", "input", options);
 ```
-Notes: "activityId" is a required attribute, 
-and by default, 
-it is computed by concatenating the activity type name, 
-version and a timestamp.
-You may be interested in specifying your own id if you want to cancel that specific task later.
+Notes: "activityId" is required by SWF, but if it is omitted here, 
+it will be computed by concatenating the activity type name, the version and a timestamp.
+You may be interested in specifying your own id if you want to cancel this specific activity task later.
 
 where `options` are:
 ```java 
@@ -486,11 +505,7 @@ where `options` are:
 
 ```
 
-## Default decisions, default behaviors, default event handlers
-
-There are some opinionated defaults provided out-of-the-box.
-
-## Retries on TaskFailed or TaskTimedOut
+## Automatic retries on activity failures
 DRAFT
 - any failed or timed-out activity tasks is retried
 - the default RetryPolicy is infinite with an exponantial backoff limited to n sec delay
@@ -503,11 +518,6 @@ DRAFT
 - TODO if you provide you own ActivityTaskFailed event handler, there will be no retry
 - TODO to change the default RetryPolicy, just do it at scheduletime ?
 - to prevent any default retry, just provide a ActivityTaskFailed handler ?
- 
-		
-## HighLevel patterns
-- TODO schedule TASK after DELAY unless SIGNAL
-- TODO on SIGNAL schedule Task 
 
 ## State management
 
@@ -519,7 +529,10 @@ Implementation notes:
 what if the state is more than 32k chars ? 
 - retrieving info from task
 - put big info into S3 or other...
- 
+		
+## High Level patterns
+- TODO schedule TASK after DELAY unless SIGNAL
+- TODO on SIGNAL schedule Task 
  
 ### DRAFT NOTES
 TODO: define WorkflowType somewhere
@@ -544,24 +557,50 @@ TODO: poll for decision tasks
 TODO: respond decision tasks
 
 # External API
-
+.User-guide.md.html#external-api
 This API allows a client to externally:
 
 - start a new workflow:
 ```java
 Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
-swiffer.newWorkflowExecutionBuilder().forId("business-case-1").start("inputToInjectInTheWorkflow")
+swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class);
+swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, "inputToInjectInTheWorkflow")
+swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, anyObject);
+swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, options);
+swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, "inputToInjectInTheWorkflow", options);
+swiffer.newWorkflowExecution("workflowId").start(WithdrawMoneyWorkflow.class, anyObject, options);
 ```
-Note that the `input` parameter can be any object.
+- Notes:
+ - the specified `workflowType` class must be 
+ an interface annotated with `WorkflowType` annotation (see  [Definitions](User-guide#definitions))
+ - the `input` parameter can be any object.
 Jackson serialization is used by default 
 but it can be customized with your own serializer (TODO).
+ - the `options` are: 
+```java 
+	final WorkflowOptions options = WorkflowOptions
+				.workflowStartToCloseTimeout(Duration.ofHours(24)) // workflow timeouts after 24 hours
+				.decisionStartToCloseTimeout(Duration.ofMinutes(10)) // any decision task timeouts after 10 minutes
+				.heartbeatTimeout(Duration.ofSeconds(1))
+				.taskPriority(12)
+				.taskList("tasklistname");
+				//.control(anyObjectOrString);(should never be used, reserved for internal future usage)
+				//TODO (Impl Notes: use Failfast github lib)
+				//.retryPolicy(Retry.backoff(1,5))
+				//.retryPolicyOnFailure()
+				//.retryPolicyOnTimeout()
+```
+
 
 **TODO other attibutes:**
 *childpolicy, executionStartToCloseTimeout, lambdaRole, taglist, tasklist, taskprioritu, taskStartToCloseTimeout*
 
 - send a signal to an existing workflow:
 ```java
-new WorkflowExecution.Builder().forId("business-case-1").sendSignal("signalName","input")
+Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
+swiffer.newWorkflowExecution("workflowId").sendSignal("signalName256");
+swiffer.newWorkflowExecution("workflowId").sendSignal("signalName256","input32768");
+swiffer.newWorkflowExecution("workflowId").sendSignal("signalName256", anyObject);
 ```
 
 - request a workflow cancellation:
@@ -584,6 +623,35 @@ TODO: methods for getting the
 new WorkflowExecution.Builder().forId("business-case-1").isStarted()
 ```
 
+# Administration 
+
+(DRAFT): special signals to trigger events in the workflow:
+- signalName: "_swiffer-command_":
+- JSON input to describe the command:
+ - cancel timer 
+```json
+{
+	"command" : "cancel-timer",
+	"timerName" : "myTimerId"
+}
+```
+ - fire a started timer 
+```json
+{
+	"command" : "fire-timer",
+	"timerName" : "myTimerId",
+}
+```
+ - create a new timer (or start a new oneà
+```json
+{
+	"command" : "start-timer",
+	"timerName" : "myTimerId",
+	"timerInput": "inputjson",
+	"timeoutInSeconds": 500
+}
+```
+ - schedule task
 
 
 # Spring
