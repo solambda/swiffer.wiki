@@ -1,20 +1,20 @@
 Table of Contents
 =================
-- [Installation](User-guide.md#installation)
-- [Overview](User-guide.md#overview)
-- [Definitions](User-guide.md#definitions)
-- [Activity Executors](User-guide.md#activity-executors)
-- [Worker](User-guide.md#worker-poller)
-- [Decider](User-guide.md#decider-poller)
-- [Workflow template](User-guide.md#workflow-template)
- - [Event handlers](User-guide.md#event-handlers-general-documentation)
- - [Specific events](User-guide.md#handling-specific-events)
- - [Global type events](User-guide.md#handling-all-events-of-a-certain-type)
- - [Making decisions](User-guide.md#making-decisions)
- - [Automatic retries on activity failures](User-guide.md#automatic-retries-on-activity-failures)
- - [State management](User-guide.md#state-management)
- - [High level patterns](User-guide.md#high-level-patterns)
-- [External API](User-guide.md#external-api) 
+- [Installation](#installation)
+- [Overview](#overview)
+- [Definitions](#definitions)
+- [Activity Executors](#activity-executors)
+- [Worker](#worker-poller)
+- [Decider](#decider-poller)
+- [Workflow template](#workflow-template)
+ - [Event handlers](#event-handlers-general-documentation)
+ - [Specific events](#handling-specific-events)
+ - [Global type events](#handling-all-events-of-a-certain-type)
+ - [Making decisions](#making-decisions)
+ - [Automatic retries on activity failures](#automatic-retries-on-activity-failures)
+ - [State management](#state-management)
+ - [High level patterns](#high-level-patterns)
+- [External API](#external-api) 
 
   
 # Installation
@@ -563,12 +563,10 @@ This API allows a client to externally manage a workflow execution:
 - start a new workflow:
 ```java
 Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
-swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId");
-swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId","inputToInjectInTheWorkflow")
-swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId",anyObject);
-swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId",options);
-swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId","inputToInjectInTheWorkflow", options);
-swiffer.startWorkflow(WithdrawMoneyWorkflow.class,"workflowId",anyObject, options);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class, "workflowId");
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class, "workflowId", anyInputObject);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class, "workflowId", options);
+swiffer.startWorkflow(WithdrawMoneyWorkflow.class, "workflowId", anyInputObject, options);
 ```
 - Notes:
  - the specified `workflowType` class must be 
@@ -578,7 +576,7 @@ Jackson serialization is used by default
 but it can be customized with your own serializer (TODO).
  - the `options` are: 
 ```java 
-	final WorkflowOptions options = WorkflowOptions
+	final WorkflowOptions options = new WorkflowOptions()
 				.workflowStartToCloseTimeout(Duration.ofHours(24)) // workflow timeouts after 24 hours
 				.decisionStartToCloseTimeout(Duration.ofMinutes(10)) // any decision task timeouts after 10 minutes
 				.heartbeatTimeout(Duration.ofSeconds(1))
@@ -598,9 +596,9 @@ but it can be customized with your own serializer (TODO).
 - send a signal to an existing workflow:
 ```java 
 Swiffer swiffer = new Swiffer(awsSwfClient, domainName);
-swiffer.sendSignalToWorkflow("workflowId","signalName256");
-swiffer.sendSignalToWorkflow("workflowId","signalName256","input32768");
-swiffer.sendSignalToWorkflow("workflowId","signalName256", anyObject);
+swiffer.sendSignalToWorkflow("workflowId", "signalName256");
+swiffer.sendSignalToWorkflow("workflowId", "signalName256", "input32768");
+swiffer.sendSignalToWorkflow("workflowId", "signalName256", anyObject);
 ```
 
 - request a workflow cancellation:
