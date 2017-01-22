@@ -14,7 +14,7 @@ Table of Contents
  - [Automatic retries on activity failures](User-guide.md#automatic-retries-on-activity-failures)
  - [State management](User-guide.md#state-management)
  - [High level patterns](User-guide.md#high-level-patterns)
-- [External API](User-guide.md#external-api) 
+- [External API](#external-api) 
 
   
 # Installation
@@ -635,7 +635,7 @@ swiffer.terminateWorkflow("workflowId", childPolicy);
 	"timerName" : "myTimerId",
 }
 ```
- - create a new timer (or start a new one‡
+ - create a new timer (or start a new one√†
 ```json
 {
 	"command" : "start-timer",
