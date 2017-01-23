@@ -105,14 +105,15 @@ public @interface WithdrawMoneyWorkflow {
 ```java
 public class SomeActivityExecutors {
 	@Executor(activity = ProcessBankAccountTransfer.class)
-	public TransferResult processBankAccountTransfer(final AccountTransferParameters input) {
+	public TransferResult processBankAccountTransfer(final AccountTransferParameters params) {
 		// ...do the transfer;
 	}
 }
 ```
-- The `input` parameter is filled with the input provided by the decider when the activity was scheduled. 
+- the method must be public
+- A parameter of any type is set with the input provided by the decider when the activity was scheduled. 
 - The value returned by the activity method is passed as the `result` attribute of a RespondActivityTaskCompleted result (result=32768), 
-and will be available in the Decider in the OnActivityCompleted. 
+and will be available in the Decider in the `OnActivityCompleted` handler. 
 - If the method returns `void`, no output will be sent back.
 - If the method throws an `Exception`, 
 it is automatically handled and converted into a RespondActivityTaskFailed action, 
@@ -133,7 +134,7 @@ which is a Jackson ObjectMapper.
 - TODO you can retrieve the **task context** to get more information
 ```java
 @Executor(activity = ProcessBankAccountTransfer.class)
-public TransferResult processBankAccountTransfer(final AccountTransferParameters input, TaskContext context) {
+public TransferResult processBankAccountTransfer(final AccountTransferParameters input, ActivityTaskContext context) {
 	//context.getWorkflowType();
 	//context.getWorfklowHistory();
 	//context.getActivityId();
