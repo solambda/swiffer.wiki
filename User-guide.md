@@ -93,6 +93,7 @@ public Integer processBankAccountTransfer(String input){
 
 ```java
 @WorkflowType(name="WithdrawMoneyWorkflow",version="1")
+@Retention(RetentionPolicy.RUNTIME)
 public @interface WithdrawMoneyWorkflow {
 }
 ```
