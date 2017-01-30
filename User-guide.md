@@ -93,9 +93,27 @@ public Integer processBankAccountTransfer(String input){
 
 ```java
 @WorkflowType(name="WithdrawMoneyWorkflow",version="1")
+@Retention(RetentionPolicy.RUNTIME)
 public @interface WithdrawMoneyWorkflow {
 }
 ```
+
+Default options can be specified here: 
+```java
+	@WorkflowType(name = "WithdrawMoneyWorkflow", version = "2",
+			defaultExecutionStartToCloseTimeout = 1000,
+			defaultTaskStartToCloseTimeout = 500,
+			defaultChildPolicy = ChildPolicy.REQUEST_CANCEL,
+			defaultLambdaRole = "lambda-role",
+			defaultTaskList = "some-task-list-name",
+			defaultTaskPriority = 10,
+			description = MY_WORKFLOW_DESCRIPTION)
+	@Retention(RetentionPolicy.RUNTIME)
+	public static @interface WithdrawMoneyWorkflow {
+
+	}
+```
+
 
 # Activity Executors
 
