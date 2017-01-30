@@ -98,6 +98,23 @@ public @interface WithdrawMoneyWorkflow {
 }
 ```
 
+Default options can be specified here: 
+```java
+	@WorkflowType(name = "WithdrawMoneyWorkflow", version = "2",
+			defaultExecutionStartToCloseTimeout = 1000,
+			defaultTaskStartToCloseTimeout = 500,
+			defaultChildPolicy = ChildPolicy.REQUEST_CANCEL,
+			defaultLambdaRole = "lambda-role",
+			defaultTaskList = "some-task-list-name",
+			defaultTaskPriority = 10,
+			description = MY_WORKFLOW_DESCRIPTION)
+	@Retention(RetentionPolicy.RUNTIME)
+	public static @interface WithdrawMoneyWorkflow {
+
+	}
+```
+
+
 # Activity Executors
 
 - An **executor** is the code that is executed when an **activity task** is polled from a **task list**.  
