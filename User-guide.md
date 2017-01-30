@@ -645,6 +645,16 @@ swiffer.terminateWorkflow("workflowId", childPolicy);
 ```
  - schedule task
 
+# Manual tasks
+DRAFT
+		// MANUAL TASKS
+		// we want to launch a poller with a "name"
+		// that repeatedly polls a "task list" of a "domain" for tasks
+		// and push the "task token" and "task input" and "context" somewhere
+		// in order for an human to execute the task
+		// and when the human did the task (push a button, etc...)
+		// then the result is returned to the system
+
 
 # Spring
 
