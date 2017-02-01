@@ -24,11 +24,18 @@ Table of Contents
 
 - get an AWS account
 - get API key and secret
-- configure your environment with credentials
-- configure credentials provider / credentials
+- configure your environment with credentials (http://docs.aws.amazon.com/cli/latest/userguide/cli-chap-getting-started.html#cli-quick-configuration)
+
 
 ## Maven
-TODO
+Add the Swiffer dependency:
+```xml
+<dependency>
+  <groupId>com.solambda.aws.swiffer</groupId>
+  <artifactId>swiffer-api</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
 
 
 # Overview 
