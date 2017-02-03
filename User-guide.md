@@ -24,11 +24,18 @@ Table of Contents
 
 - get an AWS account
 - get API key and secret
-- configure your environment with credentials
-- configure credentials provider / credentials
+- configure your environment with credentials (http://docs.aws.amazon.com/cli/latest/userguide/cli-chap-getting-started.html#cli-quick-configuration)
+
 
 ## Maven
-TODO
+Add the Swiffer dependency:
+```xml
+<dependency>
+  <groupId>com.solambda.aws.swiffer</groupId>
+  <artifactId>swiffer-api</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
 
 
 # Overview 
@@ -55,9 +62,7 @@ whereas WorkflowType is used to implement the workflow template, and to start it
 
 ## Activity types
 
-You define your activities either:
-
-- by **marker interfaces**:
+You define your activities by defining **marker interfaces**:
 ```java
 @ActivityType(name = "ProcessBankAccountTransfer", version = "1")
 public static interface ProcessBankAccountTransfer{
@@ -65,27 +70,23 @@ public static interface ProcessBankAccountTransfer{
 }
 ```
 
-- or by **annotations**:
+You can define default options for the activity type. 
+Refer to the @ActivityType annotation javadoc for more informations.
 ```java
-@ActivityType(name = "GetAccountBalance", version = "1")
-public static @interface GetAccountBalance {
-///
-}
-```
+	@ActivityType(name = "some-activity", version = "1",
+			defaultTaskList="my-task-list",
+			defaultTaskStartToCloseTimeout = 500,
+			defaultTaskScheduleToStartTimeout = 500,
+			defaultTaskPriority = 0,
+			defaultTaskScheduleToCloseTimeout = 500,
+			defaultTaskHeartbeatTimeout = 500,
+			description="my description (could be reserved for internal usage)")
+	@Retention(RetentionPolicy.RUNTIME)
+	public static @interface SomeActivity {
 
-- TODO or **directly on java methods**, but it is not recommended because you will not be able to reuse the definition in the decider side:
-```java
-@ActivityType(name = "ProcessBankAccountTransfer", version = "1")
-public Integer processBankAccountTransfer(String input){
-//...
-}
+	}
 ```
-
 - TODO other attributes:
- - `defaultTaskList`
- - `defaultTaskScheduleToCloseTimeout`: unlimited by default, or duration
- - `defaultTaskScheduleToStartTimeout`: unlimited by default, or duration
- - `defaultTaskStartToCloseTimeout`: unlimited by default, or duration
  - can define custom serializer/unserializer for input & output
  - define input/output classes for config time checking
 
