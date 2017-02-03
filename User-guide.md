@@ -91,6 +91,8 @@ public Integer processBankAccountTransfer(String input){
 
 ## Workflow types 
 
+Workflow types are defined using annotations:
+
 ```java
 @WorkflowType(name="WithdrawMoneyWorkflow",version="1")
 @Retention(RetentionPolicy.RUNTIME)
