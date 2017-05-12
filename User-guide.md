@@ -299,8 +299,11 @@ but will use by default use a Jackson object mapper.
 - **OnActivityFailed**
 ```java
 	@OnActivityFailed(activity=GetAccountBalance.class)
-	public void couldNotRetrieveBalance(String reason, String details, Decisions decideTo){
-		
+	public void couldNotRetrieveBalance(Long scheduledEventId, ActivityTaskFailedContext context, Decisions decideTo){
+        ...
+        context.reason();  // reason for failure        
+		context.details(); // details of failure
+		...
 	}
 ```
 
@@ -536,6 +539,8 @@ Time between attempts is increasing exponentially: starting from 5 seconds up to
 
 Custom policy could be specified for automatic retry when decider is configured:
 ```java
+RetryPolicy customRetryPolicy = new NoRetryPolicy();
+
 decider = swiffer.newDeciderBuilder()
 				...
 				.globalRetryPolicy(customRetryPolicy)
@@ -558,11 +563,23 @@ In this case activity will not be retried by default, but instead set of defined
 It is possible to retry activity in your custom handler:
 - retry activity with global retry policy:
 ```java
-Decisions.retryActivity(Long scheduledEventId, ActivityTaskFailedContext context)
+@OnActivityFailed(activity = MyActivity.class)
+public void onActivityFailed(Long scheduledEventId, ActivityTaskFailedContext context, Decisions decideTo) {
+    ...
+    decideTo.retryActivity(scheduledEventId, context);
+    ...
+}
 ```
+
 - retry activity with custom retry policy:
 ```java
-Decisions.retryActivity(Long scheduledEventId, ActivityTaskFailedContext context, RetryPolicy retryPolicy)
+@OnActivityFailed(activity = MyActivity.class)
+public void onActivityFailed(Long scheduledEventId, ActivityTaskFailedContext context, Decisions decideTo) {
+    ...
+    RetryPolicy customRetryPolicy = new ConstantTimeRetryPolicy(Duration.ofSeconds(100));
+    decideTo.retryActivity(scheduledEventId, context, customRetryPolicy);
+    ...
+}
 ```
 Parameters ```scheduledEventId``` and ```ActivityTaskFailedContext``` are provided for methods annotated with [```@OnActivityFailed```](User-guide#handling-specific-events)
 
