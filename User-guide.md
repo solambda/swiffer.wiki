@@ -528,18 +528,50 @@ where `options` are:
 ```
 
 ## Automatic retries on activity failures
-DRAFT
-- any failed or timed-out activity tasks is retried
-- the default RetryPolicy is infinite with an exponantial backoff limited to n sec delay
-- customize the default retry policy (for all tasks)
-- customize the default retry policy for a given task
+### Default behaviour
+If activity task is failed or timed out then it will be automatically retried.
+Time between attempts is increasing exponentially: starting from 5 seconds up to 1 hour, number of attempts is unlimited (until success).
+### Customize retry behaviour
+#### Retry policy  
+
+Custom policy could be specified for automatic retry when decider is configured:
+```java
+decider = swiffer.newDeciderBuilder()
+				...
+				.globalRetryPolicy(customRetryPolicy)
+				...
+				.build();
+```
+Available policies:
+ - **NoRetryPolicy**   
+ with this policy activities will not be retried
+ - **ConstantTimeRetryPolicy**  
+ activities will be retried with constant time between attempts and specified number of retries (unlimited is supported)
+ - **ExponentialRetryPolicy**  
+activities will be retried with exponentially increasing time between attempts. Configurable by providing multiplication factor (also the first time interval), maximum time between attempts and maximum number of retry attempts (unlimited is supported)
+   
+Custom policies could be also created by implementing the interface ```RetryPolicy```.
+   
+#### Custom handler
+It is possible to define custom handler for failed activity in workflow template with ```@OnActivityFailed```.
+In this case activity will not be retried by default, but instead set of defined actions will be taken upon this event.
+It is possible to retry activity in your custom handler:
+- retry activity with global retry policy:
+```java
+Decisions.retryActivity(Long scheduledEventId, ActivityTaskFailedContext context)
+```
+- retry activity with custom retry policy:
+```java
+Decisions.retryActivity(Long scheduledEventId, ActivityTaskFailedContext context, RetryPolicy retryPolicy)
+```
+Parameters ```scheduledEventId``` and ```ActivityTaskFailedContext``` are provided for methods annotated with [```@OnActivityFailed```](User-guide#handling-specific-events)
+
+TODO
 - customize the behavior on all TaskFailed, TaskTimedOut
 - customize the behavior on specific TaskFailed, TaskTimedOut
 - provide a retryTask decision (which is a convenient way of implementing the retry feature: timer+schedule)
 - TODO: the max delay is computed on what ?
-- TODO if you provide you own ActivityTaskFailed event handler, there will be no retry
-- TODO to change the default RetryPolicy, just do it at scheduletime ?
-- to prevent any default retry, just provide a ActivityTaskFailed handler ?
+- TODO to change the default RetryPolicy, just do it at scheduled time ?
 
 ## State management
 
