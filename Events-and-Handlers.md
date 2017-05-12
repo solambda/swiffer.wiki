@@ -8,11 +8,11 @@ Not handled
 Not handled
 
 #### ActivityTaskCompleted
-Custom handling via @OnActivityCompleted in workflow template
+Custom handling: via @OnActivityCompleted in workflow template  
 Default handling: none
 
 #### ActivityTaskFailed
-Custom handling: via [@OnActivityFailed](User-guide#handling-specific-events) in workflow template
+Custom handling: via [@OnActivityFailed](User-guide#handling-specific-events) in workflow template  
 Default handling: [activity is automatically retried](User-guide#automatic-retries-on-activity-failures) with time interval specified by global retry policy
 
 #### ActivityTaskScheduled
@@ -22,46 +22,46 @@ Not handled
 Not handled
 
 #### ActivityTaskTimedOut
-Custom handling: none
+Custom handling: none  
 Default handling: [activity is automatically retried](User-guide#automatic-retries-on-activity-failures) with time interval specified by global retry policy
 
 #### CancelTimerFailed
 Not handled
 
 #### CancelWorkflowExecutionFailed
-Custom handling: none
+Custom handling: none    
 Default handling: if the cause for failure is "UNHANDLED_DECISION" then attempt to cancel workflow with the same details is made
 
 #### ChildWorkflowExecutionCanceled
-Custom handling: via @OnChildWorkflowCanceled in workflow template
+Custom handling: via @OnChildWorkflowCanceled in workflow template  
 Default handling: none 
 
 #### ChildWorkflowExecutionCompleted
-Custom handling: via @OnChildWorkflowCompleted in workflow template
+Custom handling: via @OnChildWorkflowCompleted in workflow template   
 Default handling: none
 
 #### ChildWorkflowExecutionFailed
-Custom handling: via @OnChildWorkflowFailed in workflow template
+Custom handling: via @OnChildWorkflowFailed in workflow template        
 Default handling: none
 
 #### ChildWorkflowExecutionStarted
-Custom handling: via @OnChildWorkflowStarted in workflow template
+Custom handling: via @OnChildWorkflowStarted in workflow template         
 Default handling: none
 
 #### ChildWorkflowExecutionTerminated
-Custom handling: via @OnChildWorkflowTerminated in workflow template
+Custom handling: via @OnChildWorkflowTerminated in workflow template  
 Default handling: none
 
 #### ChildWorkflowExecutionTimedOut
-Custom handling: via @OnChildWorkflowTimedOut in workflow template
+Custom handling: via @OnChildWorkflowTimedOut in workflow template  
 Default handling: none
 
 #### CompleteWorkflowExecutionFailed
-Custom handling: none
+Custom handling: none  
 Default handling: if the cause for failure is "UNHANDLED_DECISION" then attempt to complete workflow with the same result is made
 
 #### ContinueAsNewWorkflowExecutionFailed
-Custom handling: none
+Custom handling: none  
 Default handling: TBD 
 
 #### DecisionTaskCompleted
@@ -83,15 +83,15 @@ Not handled
 Not handled
 
 #### FailWorkflowExecutionFailed
-Custom handling: none
+Custom handling: none  
 Default handling: if the cause for failure is "UNHANDLED_DECISION" then attempt to fail workflow with the same reason and details is made
 
 #### MarkerRecorded
-Custom handling: via @OnMarkerRecorded in workflow template
+Custom handling: via @OnMarkerRecorded in workflow template  
 Default handling: none
 
 #### RecordMarkerFailed
-Custom handling: via @OnRecordMarkerFailed in workflow template
+Custom handling: via @OnRecordMarkerFailed in workflow template  
 Default handling: none
 
 #### RequestCancelActivityTaskFailed
@@ -116,7 +116,7 @@ Not handled
 Not handled
 
 #### StartChildWorkflowExecutionFailed
-Custom handling: via @OnStartChildWorkflowFailed in workflow template
+Custom handling: via @OnStartChildWorkflowFailed in workflow template  
 Default handling: none
 
 #### StartChildWorkflowExecutionInitiated
@@ -129,14 +129,14 @@ Not handled
 Not handled
 
 #### TimerFired
-Custom handling: via @OnTimerFired in workflow template
+Custom handling: via @OnTimerFired in workflow template  
 Default handling: none
 
 #### TimerStarted
 Not handled
 
 #### WorkflowExecutionCancelRequested
-Custom handling: via @OnWorkflowCancelRequested in workflow template
+Custom handling: via @OnWorkflowCancelRequested in workflow template  
 Default handling: none
 
 #### WorkflowExecutionCanceled
@@ -152,11 +152,11 @@ Not handled
 Not handled
 
 #### WorkflowExecutionSignaled
-Custom handling: via @OnSignalReceived in workflow template
+Custom handling: via @OnSignalReceived in workflow template  
 Default handling: none
 
 #### WorkflowExecutionStarted
-Custom handling: via @OnWorkflowStarted in workflow template
+Custom handling: via @OnWorkflowStarted in workflow template  
 Default handling: none
 
 #### WorkflowExecutionTerminated
